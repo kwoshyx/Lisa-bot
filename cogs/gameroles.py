@@ -38,8 +38,8 @@ class GameRoles(commands.Cog):
             guild.me: discord.PermissionOverwrite(
                 view_channel=True, read_message_history=True, send_messages=True, embed_links=True),
         }
-        for name in config.ROLE_ADMINS:
-            role = discord.utils.find(lambda r: r.name.lower() == name.lower(), guild.roles)
+        for name in config.ROLE_ADMINS + config.BOT_ROLES:
+            role = discord.utils.find(lambda r, n=name: norm(r.name) == norm(n), guild.roles)
             if role:
                 overwrites[role] = discord.PermissionOverwrite(
                     view_channel=True, read_message_history=True, send_messages=True)
