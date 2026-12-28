@@ -1,4 +1,12 @@
+import datetime
+import time
 import aiosqlite
+
+try:
+    from zoneinfo import ZoneInfo
+    TZ = ZoneInfo("Europe/Kyiv")
+except Exception:
+    TZ = datetime.timezone(datetime.timedelta(hours=2))
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(
@@ -14,9 +22,16 @@ CREATE TABLE IF NOT EXISTS channel_stats(
  PRIMARY KEY(guild_id, user_id, channel_id, kind));
 CREATE TABLE IF NOT EXISTS market_roles(
  role_id INTEGER PRIMARY KEY, guild_id INTEGER, author_id INTEGER, price INTEGER);
+CREATE TABLE IF NOT EXISTS daily_voice(
+ guild_id INTEGER, user_id INTEGER, day TEXT, secs INTEGER DEFAULT 0,
+ PRIMARY KEY(guild_id, user_id, day));
 """
 
 COLS = {"msg": "messages", "voice": "voice_sec", "coins": "coins", "level": "xp"}
+
+
+def day_str(ts=None):
+    return datetime.datetime.fromtimestamp(ts or time.time(), TZ).strftime("%Y-%m-%d")
 
 
 def xp_need(level: int) -> int:
@@ -64,7 +79,16 @@ class DB:
         await self.get(g, u)
         await self.conn.execute("UPDATE users SET voice_sec=voice_sec+? WHERE guild_id=? AND user_id=?", (secs, g, u))
         await self._chan(g, u, ch, "voice", secs)
+        await self.conn.execute(
+            "INSERT INTO daily_voice VALUES(?,?,?,?) ON CONFLICT(guild_id,user_id,day) "
+            "DO UPDATE SET secs=secs+excluded.secs", (g, u, day_str(), secs))
         await self.conn.commit()
+
+    async def voice_days(self, g, u, days):
+        since = day_str(time.time() - 86400 * days)
+        cur = await self.conn.execute(
+            "SELECT day, secs FROM daily_voice WHERE guild_id=? AND user_id=? AND day>=?", (g, u, since))
+        return await cur.fetchall()
 
     async def add_xp(self, g, u, xp):
         row = await self.get(g, u)

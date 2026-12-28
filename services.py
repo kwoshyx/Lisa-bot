@@ -3,6 +3,7 @@ import discord
 import config
 from config import money
 from db import progress
+from cogs.ranks import mult_for
 
 MEDALS = ["🥇", "🥈", "🥉"]
 KIND_TITLES = {"msg": "Сообщения", "voice": "Войс", "coins": config.CUR, "level": "Уровень"}
@@ -77,6 +78,9 @@ async def daily_text(bot, guild, member):
         return f"⏳ Следующая ежедневка через {int(left // 3600)} ч {int(left % 3600 // 60)} мин."
     streak = u["streak"] + 1 if now - u["last_daily"] < 172800 else 1
     reward = config.DAILY_BASE + config.DAILY_STREAK_BONUS * (min(streak, config.DAILY_STREAK_MAX) - 1)
+    coin_mult, _ = mult_for(member)
+    reward = int(reward * coin_mult)
     await bot.db.add_coins(guild.id, member.id, reward)
     await bot.db.set_daily(guild.id, member.id, now, streak)
-    return f"🎁 Ежедневка: +{money(reward)} (серия: {streak})"
+    bonus = f", бонус ранга ×{coin_mult}" if coin_mult != 1 else ""
+    return f"🎁 Ежедневка: +{money(reward)} (серия: {streak}{bonus})"

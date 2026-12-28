@@ -5,6 +5,7 @@ from discord.ext import commands
 import config
 from config import money
 from db import DB
+from cogs.ranks import mult_for
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("lisa")
@@ -44,7 +45,8 @@ class LisaBot(commands.Bot):
 
     async def setup_hook(self):
         await self.db.init()
-        for ext in ("stats", "economy", "games", "roles", "profile", "gameroles", "verification"):
+        for ext in ("stats", "economy", "games", "roles", "profile", "gameroles", "verification",
+                    "ranks", "permissions"):
             await self.load_extension(f"cogs.{ext}")
         await self.tree.sync()
 
@@ -63,11 +65,13 @@ class LisaBot(commands.Bot):
             pass
 
     async def give_xp(self, member, xp):
+        coin_mult, xp_mult = mult_for(member)
+        xp = int(xp * xp_mult)
         if xp <= 0:
             return
         old, new = await self.db.add_xp(member.guild.id, member.id, xp)
         if new > old:
-            reward = sum(config.LEVEL_REWARD * lv for lv in range(old + 1, new + 1))
+            reward = int(sum(config.LEVEL_REWARD * lv for lv in range(old + 1, new + 1)) * coin_mult)
             await self.db.add_coins(member.guild.id, member.id, reward)
             await self.notify(member, f"🎉 Новый уровень: {new}! Награда: {money(reward)}")
 
