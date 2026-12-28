@@ -39,8 +39,8 @@ GAME_ROLES = ["dota 2", "minecraft", "roblox", "apex", "cs", "phasmophobia", "va
 # Верификация
 UNVERIFIED_ROLE = "unverified"
 VERIFIED_ROLE = "verified"
-# Точные названия ролей пола. Если такой роли нет, бот создаст её.
-GENDER_ROLES = {"f": "♀ Девушка", "m": "♂ Парень"}
+# Точные названия ролей пола (роли уже есть на сервере). Если роли нет, бот создаст её.
+GENDER_ROLES = {"f": "♀", "m": "♂"}
 VERIFY_CHANNEL = "✅・верификация"
 UNVERIFIED_KICK_DAYS = 7  # 0 = не кикать автоматически
 ADMIN_CONTACT = "kwoshka"
