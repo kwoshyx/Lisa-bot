@@ -3,6 +3,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 import config
+import regions
 from config import money
 
 PRICE = app_commands.Range[int, 1, 1_000_000]
@@ -41,15 +42,12 @@ class Roles(commands.Cog):
             await i.user.add_roles(role)
             await i.response.send_message(f"Роль {role.name} выдана.", ephemeral=True)
 
-    async def pick_region(self, i, name):
-        if name not in config.REGIONS:
+    async def pick_region(self, i, key):
+        if key not in regions.BY_KEY:
             return await i.response.send_message("Неизвестный регион.", ephemeral=True)
-        role = discord.utils.get(i.guild.roles, name=name) or await i.guild.create_role(name=name)
-        old = [r for r in i.user.roles if r.name in config.REGIONS and r != role]
-        if old:
-            await i.user.remove_roles(*old)
-        await i.user.add_roles(role)
-        await i.response.send_message(f"Регион: {name}", ephemeral=True)
+        await regions.set_region(i.guild, i.user, key)
+        _, flag, country = regions.BY_KEY[key]
+        await i.response.send_message(f"Регион: {flag} {country}", ephemeral=True)
 
     def _safe(self, guild, role):
         return not (role.is_default() or role.managed or role.permissions.administrator
@@ -154,12 +152,10 @@ class Roles(commands.Cog):
     @app_commands.checks.has_permissions(administrator=True)
     @app_commands.guild_only()
     async def setup_region(self, i: discord.Interaction):
-        for name in config.REGIONS:
-            if not discord.utils.get(i.guild.roles, name=name):
-                await i.guild.create_role(name=name)
+        await regions.ensure_roles(i.guild)
         view = discord.ui.View(timeout=None)
         view.add_item(discord.ui.Select(custom_id="region:pick", placeholder="Выбери свой регион",
-                                        options=[discord.SelectOption(label=r, value=r) for r in config.REGIONS]))
+                                        options=regions.options()))
         await i.channel.send(embed=discord.Embed(title="Регион", description="Выбери, откуда ты.",
                                                  colour=discord.Colour.purple()), view=view)
         await i.response.send_message("Готово.", ephemeral=True)
