@@ -12,9 +12,11 @@ class AnketaModal(discord.ui.Modal, title="Анкета"):
     games = discord.ui.TextInput(label="Игры, в которые играешь", style=discord.TextStyle.paragraph,
                                  required=False, max_length=300)
 
-    def __init__(self, bot, row, selected=None):
+    def __init__(self, bot, guild, member, row, selected=None):
         super().__init__()
         self.bot = bot
+        self.guild = guild
+        self.member = member
         if row and row["name"]:
             self.name.default = row["name"]
             self.age.default = str(row["age"])
@@ -29,13 +31,13 @@ class AnketaModal(discord.ui.Modal, title="Анкета"):
         name = self.name.value.strip().replace("(", "").replace(")", "")
         if not name:
             return await i.response.send_message("Введи имя.", ephemeral=True)
-        await self.bot.db.set_profile(i.guild.id, i.user.id, name, int(self.age.value),
+        await self.bot.db.set_profile(self.guild.id, self.member.id, name, int(self.age.value),
                                       self.about.value.strip(), self.games.value.strip())
-        base = re.sub(r"\s*\([^()]*\)\s*$", "", i.user.display_name)
+        base = re.sub(r"\s*\([^()]*\)\s*$", "", self.member.display_name)
         nick = base[:max(1, 32 - len(name) - 2)] + f"({name})"
         note = "Анкета сохранена!"
         try:
-            await i.user.edit(nick=nick, reason="Анкета")
+            await self.member.edit(nick=nick, reason="Анкета")
             note += f" Твой ник: {nick}"
         except discord.Forbidden:
             note += " Ник изменить не смог (у тебя роль выше моей или ты владелец)."
@@ -43,7 +45,7 @@ class AnketaModal(discord.ui.Modal, title="Анкета"):
             key = self.region.values[0]
             _, flag, country = regions.BY_KEY[key]
             try:
-                await regions.set_region(i.guild, i.user, key)
+                await regions.set_region(self.guild, self.member, key)
                 note += f" Регион: {flag} {country}."
             except discord.Forbidden:
                 note += " Роль региона выдать не смог (проверь права и позицию моей роли)."
@@ -56,9 +58,20 @@ class Profile(commands.Cog):
 
     @commands.Cog.listener()
     async def on_interaction(self, i: discord.Interaction):
-        if i.type == discord.InteractionType.component and i.guild and i.data.get("custom_id") == "anketa:open":
-            row = await self.bot.db.get(i.guild.id, i.user.id)
-            await i.response.send_modal(AnketaModal(self.bot, row, regions.current_key(i.user)))
+        if i.type != discord.InteractionType.component:
+            return
+        cid = i.data.get("custom_id", "")
+        if cid == "anketa:open" and i.guild:
+            guild, member = i.guild, i.user
+        elif cid.startswith("anketa:dm:"):
+            guild = self.bot.get_guild(int(cid.split(":")[2]))
+            member = guild.get_member(i.user.id) if guild else None
+            if member is None:
+                return await i.response.send_message("Не нашёл тебя на сервере.", ephemeral=True)
+        else:
+            return
+        row = await self.bot.db.get(guild.id, member.id)
+        await i.response.send_modal(AnketaModal(self.bot, guild, member, row, regions.current_key(member)))
 
     @app_commands.command(name="setup_anketa", description="Сообщение с кнопкой анкеты (админ)")
     @app_commands.default_permissions(administrator=True)

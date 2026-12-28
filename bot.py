@@ -44,7 +44,7 @@ class LisaBot(commands.Bot):
 
     async def setup_hook(self):
         await self.db.init()
-        for ext in ("stats", "economy", "games", "roles", "profile", "gameroles"):
+        for ext in ("stats", "economy", "games", "roles", "profile", "gameroles", "verification"):
             await self.load_extension(f"cogs.{ext}")
         await self.tree.sync()
 
