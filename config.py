@@ -29,13 +29,10 @@ REGIONS = [
 
 # Канал выбора игровых ролей: писать могут только ROLE_ADMINS, смотреть и нажимать кнопки — все.
 ROLE_CHANNEL = "🧭・выбери-роль"
+ROLE_CATEGORY_ID = 1586749305304125613
 ROLE_ADMINS = ["Королева леса", "Хранитель карты"]
-# Игровые роли (до 25). Меняйте список под свои игры.
-GAME_ROLES = [
-    "Minecraft", "Dota 2", "CS2", "Valorant", "GTA V", "Genshin Impact", "Fortnite", "Among Us",
-    "Roblox", "Overwatch 2", "League of Legends", "Apex Legends", "Terraria", "Stardew Valley",
-    "Lethal Company",
-]
+# Игровые роли, которые уже есть на сервере (до 25). Ищутся по названию без эмодзи и без учёта регистра.
+GAME_ROLES = ["dota 2", "minecraft", "roblox", "apex", "cs", "phasmophobia", "valorant"]
 
 
 def money(n: int) -> str:
