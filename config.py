@@ -27,6 +27,16 @@ REGIONS = [
     ("eu", "🇪🇺", "Европа (ЕС)"),
 ]
 
+# Канал выбора игровых ролей: писать могут только ROLE_ADMINS, смотреть и нажимать кнопки — все.
+ROLE_CHANNEL = "🧭・выбери-роль"
+ROLE_ADMINS = ["Королева леса", "Хранитель карты"]
+# Игровые роли (до 25). Меняйте список под свои игры.
+GAME_ROLES = [
+    "Minecraft", "Dota 2", "CS2", "Valorant", "GTA V", "Genshin Impact", "Fortnite", "Among Us",
+    "Roblox", "Overwatch 2", "League of Legends", "Apex Legends", "Terraria", "Stardew Valley",
+    "Lethal Company",
+]
+
 
 def money(n: int) -> str:
     return f"{n:,}".replace(",", " ") + f" {CUR_ICON}"
