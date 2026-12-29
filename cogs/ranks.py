@@ -1,7 +1,6 @@
 import datetime as dt
 import logging
 import random
-import time
 import discord
 from discord.ext import commands, tasks
 import config
@@ -36,7 +35,7 @@ TEXTS = {
     ],
     "veteran": [
         "🍂 {name}, ты уже давно в нашем лагере — и ты доказал свою верность. Теперь ты «Бывалый странник»: знаешь каждую тропинку и каждый костёр. Бонусы: Коготки ×1.25, опыт ×1.1. Лагерь гордится тобой! 🔥",
-        "🏕 Ветер уже знает твоё имя, {name}. Такое много часов у нашего костра и столько слов в чатах — ты настоящий старожил. «Бывалый странник» — твоя роль, а с ней Коготки ×1.25 и опыт ×1.1. 🍂",
+        "🏕 Ветер уже знает твоё имя, {name}. Столько часов у нашего костра и столько слов в чатах — ты настоящий старожил. «Бывалый странник» — твоя роль, а с ней Коготки ×1.25 и опыт ×1.1. 🍂",
         "🦊 {name}, лисы шепчутся: «вот он, наш бывалый!» Ты прошёл с лагерем через многое и остался верным. Принимай звание «Бывалый странник» — Коготки ×1.25 и опыт ×1.1 уже твои. 🌲",
     ],
 }
@@ -62,8 +61,7 @@ def mult_for(member):
 def eligible(member):
     if member.bot:
         return False
-    un = norm(config.UNVERIFIED_ROLE)
-    return all(norm(r.name) != un for r in member.roles)
+    return all(r.id != config.UNVERIFIED_ROLE_ID for r in member.roles)
 
 
 class Ranks(commands.Cog):
@@ -143,8 +141,9 @@ class Ranks(commands.Cog):
     async def on_member_update(self, before, after):
         if after.bot:
             return
-        verified = find_role(after.guild, config.VERIFIED_ROLE)
-        if verified and verified not in before.roles and verified in after.roles:
+        had = any(r.id == config.VERIFIED_ROLE_ID for r in before.roles)
+        has = any(r.id == config.VERIFIED_ROLE_ID for r in after.roles)
+        if has and not had:
             target = await self.target_rank(after)
             await self.grant(after, target, dm=True)
 

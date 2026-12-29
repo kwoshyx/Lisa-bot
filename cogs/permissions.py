@@ -15,6 +15,7 @@ DEPUTY = "Хранитель карты"
 MODER = "Страж костра"
 MUTED = "muted"
 WARNS = ["warn 1", "warn 2"]
+SERVICE_IDS = {config.UNVERIFIED_ROLE_ID, config.VERIFIED_ROLE_ID, *config.GENDER_ROLE_IDS.values()}
 
 VALID = {n for n, _ in discord.Permissions()}
 
@@ -72,10 +73,9 @@ class Permissions(commands.Cog):
             return "mod"
         plain = {norm(x) for x in config.GAME_ROLES}
         plain |= {norm(x) for x in RANK_NAMES.values()}
-        plain |= {norm(x) for x in (config.UNVERIFIED_ROLE, config.VERIFIED_ROLE, MUTED, *WARNS)}
-        gender = {v.replace("\ufe0f", "").strip() for v in config.GENDER_ROLES.values()}
+        plain |= {norm(x) for x in (MUTED, *WARNS)}
         flags_ = [f for _, f, _ in config.REGIONS]
-        if n in plain or role.name.replace("\ufe0f", "").strip() in gender or any(f in role.name for f in flags_):
+        if role.id in SERVICE_IDS or n in plain or any(f in role.name for f in flags_):
             return "plain"
         return "other"
 
@@ -165,15 +165,18 @@ class Permissions(commands.Cog):
             r = discord.utils.find(lambda x, n=norm(name): norm(x.name) == n, guild.roles)
             if r is None:
                 notes.append(f"Роль «{name}» не найдена.")
-        if apply:
-            muted = discord.utils.find(lambda r: norm(r.name) == norm(MUTED), guild.roles)
-            if muted is None:
-                muted = await guild.create_role(name=MUTED, reason="Роль muted")
+        for rid in SERVICE_IDS:
+            if guild.get_role(rid) is None:
+                notes.append(f"Роль с ID {rid} не найдена на сервере.")
+        muted = discord.utils.find(lambda r: norm(r.name) == norm(MUTED), guild.roles)
+        if muted is None:
+            notes.append("Роль muted не найдена, бот её не создаёт.")
+        for w in WARNS:
+            if not discord.utils.find(lambda r, x=norm(w): norm(r.name) == x, guild.roles):
+                notes.append(f"Роль {w} не найдена, бот её не создаёт.")
+        if apply and muted is not None:
             n = await self.lock_muted(guild, muted)
             notes.append(f"Muted: запрет писать и говорить выставлен в {n} каналах/категориях.")
-            for w in WARNS:
-                if not discord.utils.find(lambda r, x=norm(w): norm(r.name) == x, guild.roles):
-                    await guild.create_role(name=w, reason="Роль предупреждения")
         head = (f"Режим: {'ПРИМЕНЕНИЕ' if apply else 'ТОЛЬКО ПЛАН (ничего не изменено)'}\n"
                 f"Ролей: {len(roles)}, пропущено: {skipped}, применено: {done}, не удалось: {failed}\n")
         text = head + "\n".join(notes) + "\n\n" + "\n".join(lines)

@@ -9,15 +9,8 @@ log = logging.getLogger("lisa")
 
 
 def find_role(guild, name):
-    low = name.lower()
-    role = discord.utils.find(lambda r: r.name.lower() == low, guild.roles)
-    if role is None and norm(name):
-        role = discord.utils.find(lambda r: norm(r.name) == norm(name), guild.roles)
-    return role
-
-
-async def get_or_create(guild, name):
-    return find_role(guild, name) or await guild.create_role(name=name, reason="Верификация")
+    n = norm(name)
+    return discord.utils.find(lambda r: norm(r.name) == n, guild.roles)
 
 
 def is_mod(member):
@@ -88,14 +81,14 @@ class Verification(commands.Cog):
         if member.bot:
             return
         guild = member.guild
-        role = find_role(guild, config.UNVERIFIED_ROLE)
+        role = guild.get_role(config.UNVERIFIED_ROLE_ID)
         if role:
             try:
                 await member.add_roles(role, reason="Новый участник")
             except discord.Forbidden:
-                log.warning("Не удалось выдать роль %s: поднимите роль бота", config.UNVERIFIED_ROLE)
+                log.warning("Не удалось выдать роль %s: поднимите роль бота", role.name)
         else:
-            log.warning("Роль %s не найдена", config.UNVERIFIED_ROLE)
+            log.warning("Роль unverified (ID %s) не найдена", config.UNVERIFIED_ROLE_ID)
         dm_ok = True
         try:
             await member.send(config.WELCOME_DM)
@@ -153,12 +146,14 @@ class Verification(commands.Cog):
                 return await i.followup.send("Не хватило прав, чтобы кикнуть участника.", ephemeral=True)
             return await i.edit_original_response(
                 embed=decorate(i.message, discord.Colour.red(), f"❌ Отклонено, участник кикнут ({i.user.mention})"), view=None)
-        if action not in config.GENDER_ROLES:
+        if action not in config.GENDER_ROLE_IDS:
             return
+        unverified = guild.get_role(config.UNVERIFIED_ROLE_ID)
+        verified = guild.get_role(config.VERIFIED_ROLE_ID)
+        gender = guild.get_role(config.GENDER_ROLE_IDS[action])
+        if verified is None or gender is None:
+            return await i.followup.send("Не нашёл роль verified или роль пола по ID, проверьте config.py.", ephemeral=True)
         try:
-            unverified = find_role(guild, config.UNVERIFIED_ROLE)
-            verified = await get_or_create(guild, config.VERIFIED_ROLE)
-            gender = await get_or_create(guild, config.GENDER_ROLES[action])
             if unverified and unverified in member.roles:
                 await member.remove_roles(unverified, reason=f"Верификация: {i.user}")
             await member.add_roles(verified, gender, reason=f"Верификация: {i.user}")
@@ -174,7 +169,7 @@ class Verification(commands.Cog):
         except (discord.Forbidden, discord.HTTPException):
             pass
         await i.edit_original_response(
-            embed=decorate(i.message, discord.Colour.green(), f"✅ Верифицирован ({config.GENDER_ROLES[action]}) — {i.user.mention}"), view=None)
+            embed=decorate(i.message, discord.Colour.green(), f"✅ Верифицирован ({config.GENDER_TITLES[action]}) — {i.user.mention}"), view=None)
 
     @tasks.loop(hours=1)
     async def kick_loop(self):
@@ -183,7 +178,7 @@ class Verification(commands.Cog):
         limit = dt.timedelta(days=config.UNVERIFIED_KICK_DAYS)
         now = discord.utils.utcnow()
         for guild in self.bot.guilds:
-            role = find_role(guild, config.UNVERIFIED_ROLE)
+            role = guild.get_role(config.UNVERIFIED_ROLE_ID)
             if role is None:
                 continue
             for m in list(role.members):
