@@ -3,12 +3,13 @@ import time
 import discord
 from discord import app_commands
 from discord.ext import commands, tasks
+import cards
 import config
 import services
 
 KIND_ALIASES = {"сообщения": "msg", "msg": "msg", "messages": "msg", "войс": "voice", "voice": "voice",
                 "коготки": "coins", "coins": "coins", "уровень": "level", "level": "level"}
-HELP = "Команды в ЛС: ping, stats, balance, daily, top [сообщения|войс|коготки|уровень]"
+HELP = "Команды в ЛС: ping, profile, balance, daily, top [сообщения|войс|коготки|уровень]"
 
 
 class Stats(commands.Cog):
@@ -93,13 +94,13 @@ class Stats(commands.Cog):
         parts = message.content.strip().lstrip("/!").lower().split()
         cmd = parts[0] if parts else ""
         if cmd == "ping":
-            await send(f"🏓 Понг! {round(self.bot.latency * 1000)} мс")
-        elif cmd == "stats":
-            await send(embed=await services.stats_embed(self.bot, guild, member))
+            await send(embed=cards.card("Понг!", f"🏓 {round(self.bot.latency * 1000)} мс"))
+        elif cmd in ("stats", "profile"):
+            await send(embed=await services.profile_embed(self.bot, guild, member))
         elif cmd == "balance":
-            await send(await services.balance_text(self.bot, guild, member))
+            await send(embed=await services.balance_embed(self.bot, guild, member))
         elif cmd == "daily":
-            await send(await services.daily_text(self.bot, guild, member))
+            await send(embed=await services.daily_embed(self.bot, guild, member))
         elif cmd == "top":
             kind = KIND_ALIASES.get(parts[1], "msg") if len(parts) > 1 else "msg"
             await send(embed=await services.top_embed(self.bot, guild, kind))
@@ -108,14 +109,23 @@ class Stats(commands.Cog):
 
     @app_commands.command(name="ping", description="Проверка связи")
     async def ping(self, i: discord.Interaction):
-        await i.response.send_message(f"🏓 Понг! {round(self.bot.latency * 1000)} мс")
+        await i.response.send_message(embed=cards.card("Понг!", f"🏓 {round(self.bot.latency * 1000)} мс"))
+
+    async def _profile(self, i, member):
+        r = await services.resolve(self.bot, i, member)
+        if r:
+            await i.response.send_message(embed=await services.profile_embed(self.bot, *r),
+                                          view=services.profile_view())
+
+    @app_commands.command(name="profile", description="Профиль: уровень, баланс, брак, анкета")
+    @app_commands.describe(member="Участник (необязательно)")
+    async def profile(self, i: discord.Interaction, member: discord.User | None = None):
+        await self._profile(i, member)
 
     @app_commands.command(name="stats", description="Профиль и статистика")
     @app_commands.describe(member="Участник (необязательно)")
     async def stats(self, i: discord.Interaction, member: discord.User | None = None):
-        r = await services.resolve(self.bot, i, member)
-        if r:
-            await i.response.send_message(embed=await services.stats_embed(self.bot, *r))
+        await self._profile(i, member)
 
     @app_commands.command(name="top", description="Рейтинг участников")
     @app_commands.describe(kind="Что сравнивать")

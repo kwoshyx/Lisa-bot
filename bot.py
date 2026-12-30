@@ -2,10 +2,15 @@ import logging
 import discord
 from discord import app_commands
 from discord.ext import commands
+import cards
 import config
+import settings
 from config import money
 from db import DB
+import cogs.ranks as ranks_mod
 from cogs.ranks import mult_for
+
+ranks_mod.VET_ALT_LEVEL = settings.VET_ALT_LEVEL
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("lisa")
@@ -46,7 +51,7 @@ class LisaBot(commands.Bot):
     async def setup_hook(self):
         await self.db.init()
         for ext in ("stats", "economy", "games", "roles", "profile", "gameroles", "verification",
-                    "ranks", "permissions"):
+                    "ranks", "permissions", "marriage"):
             await self.load_extension(f"cogs.{ext}")
         await self.tree.sync()
 
@@ -58,22 +63,31 @@ class LisaBot(commands.Bot):
     def guild_of(self, interaction):
         return interaction.guild or self.main_guild()
 
-    async def notify(self, user, text):
+    async def notify(self, user, text=None, embed=None):
         try:
-            await user.send(text)
+            await user.send(text, embed=embed)
         except (discord.Forbidden, discord.HTTPException):
             pass
 
+    async def mults(self, guild_id, member):
+        rank_coins, rank_xp = mult_for(member)
+        boost_coins = await self.db.boost_mult(guild_id, member.id, "coins")
+        boost_xp = await self.db.boost_mult(guild_id, member.id, "xp")
+        return rank_coins * boost_coins, rank_xp * boost_xp
+
     async def give_xp(self, member, xp):
-        coin_mult, xp_mult = mult_for(member)
+        coin_mult, xp_mult = await self.mults(member.guild.id, member)
         xp = int(xp * xp_mult)
         if xp <= 0:
             return
         old, new = await self.db.add_xp(member.guild.id, member.id, xp)
         if new > old:
             reward = int(sum(config.LEVEL_REWARD * lv for lv in range(old + 1, new + 1)) * coin_mult)
-            await self.db.add_coins(member.guild.id, member.id, reward)
-            await self.notify(member, f"🎉 Новый уровень: {new}! Награда: {money(reward)}")
+            await self.db.add_coins(member.guild.id, member.id, reward, "Награда за уровень")
+            await self.notify(member, embed=cards.card(
+                "🎉 Новый уровень!",
+                fields=[("Уровень:", cards.box(new), True), ("Награда:", cards.box(money(reward)), True)],
+                thumb=member.display_avatar.url, colour=cards.GREEN))
 
     async def on_ready(self):
         log.info("Logged in as %s", self.user)
