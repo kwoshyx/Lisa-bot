@@ -29,6 +29,18 @@ async def place_above_ranks(guild, role):
         return False
 
 
+async def strip_role(guild, role):
+    try:
+        if role.permissions.value != 0:
+            await role.edit(permissions=discord.Permissions.none(), reason="Роль с рынка без прав")
+        for ch in guild.channels:
+            if role in ch.overwrites:
+                await ch.set_permissions(role, overwrite=None, reason="Роль с рынка без прав")
+        return True
+    except discord.HTTPException:
+        return False
+
+
 class Roles(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -43,6 +55,7 @@ class Roles(commands.Cog):
             for item in await self.bot.db.market_list(guild.id):
                 role = guild.get_role(item["role_id"])
                 if role is not None:
+                    await strip_role(guild, role)
                     await place_above_ranks(guild, role)
 
     @commands.Cog.listener()
@@ -103,6 +116,7 @@ class Roles(commands.Cog):
         await i.response.defer()
         try:
             role = await i.guild.create_role(name=name, colour=discord.Colour(int(color.lstrip("#"), 16)),
+                                             permissions=discord.Permissions.none(),
                                              reason=f"role_create от {i.user}")
             await i.user.add_roles(role)
         except discord.HTTPException:
